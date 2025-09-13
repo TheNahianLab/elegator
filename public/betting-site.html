@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Betting Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0F172A; /* Slate 900 */
+            --bg-medium: #1E293B; /* Slate 800 */
+            --bg-light: #334155; /* Slate 700 */
+            --primary: #818CF8; /* Indigo 400 */
+            --secondary: #F472B6; /* Pink 400 */
+            --accent-green: #34D399; /* Emerald 400 */
+            --accent-red: #F87171; /* Red 400 */
+            --text-light: #E2E8F0; /* Slate 200 */
+            --text-dark: #94A3B8; /* Slate 400 */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+        }
+        .main-container {
+            max-width: 420px;
+            margin: auto;
+            background-color: var(--bg-medium);
+            background-image: radial-gradient(circle at top left, rgba(129, 140, 248, 0.1), transparent 40%),
+                              radial-gradient(circle at bottom right, rgba(244, 114, 182, 0.1), transparent 40%);
+            min-height: 100vh;
+            box-shadow: 0 0 30px rgba(0,0,0,0.6);
+        }
+        .btn-primary {
+            background-image: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+        .btn-secondary {
+            background-color: var(--bg-light);
+            color: white;
+            transition: background-color 0.3s;
+        }
+        .btn-secondary:hover {
+             background-color: #475569; /* Slate 600 */
+        }
+        .glassmorphism {
+            background: rgba(15, 23, 42, 0.6); /* Slate 900 with opacity */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 12px;
+            border: 1px solid rgba(51, 65, 85, 0.5);
+        }
+        .nav-item.active {
+            color: var(--primary);
+        }
+        .game-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .game-card:hover {
+            transform: scale(1.03);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-root" class="main-container">
+        <!-- App content will be rendered here by JavaScript -->
+    </div>
+
+    <div id="modal-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden"></div>
+    <div id="modal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-slate-800 p-6 rounded-lg shadow-xl z-50 w-[90%] max-w-sm hidden fade-in">
+        <h3 id="modal-title" class="text-xl font-bold mb-2"></h3>
+        <p id="modal-body" class="text-slate-300 mb-6"></p>
+        <button id="modal-close" class="w-full btn-primary p-3 rounded-full font-bold">OK</button>
+    </div>
+
+    <script>
+        const appRoot = document.getElementById('app-root');
+        let crashChart = null; // To hold the Chart.js instance
+
+        // --- STATE MANAGEMENT ---
+        const state = {
+            currentPage: 'signin', 
+            isLoggedIn: false,
+            language: 'en',
+            balance: 200.00,
+            lockedBalance: 0.00,
+            crashGame: {
+                multiplier: 1.00,
+                status: 'waiting',
+                betAmount: 10,
+                cashedOutAt: null,
+                intervalId: null,
+                crashPoint: 0,
+                chartData: [],
+            },
+            gemini: {
+                ludoStrategy: '',
+                ludoStrategyLoading: false,
+                crashAnalysis: '',
+                crashAnalysisLoading: false,
+                profileBio: 'Ludo King & Crash Pro 🚀',
+                profileBioLoading: false,
+            },
+            transactions: [
+                { id: 1, type: 'DEPOSIT', amount: 500, status: 'APPROVED', date: '2025-09-08' },
+                { id: 2, type: 'WITHDRAW', amount: -100, status: 'PENDING', date: '2025-09-09' },
+                { id: 3, type: 'BET_LUDO_WIN', amount: 50, status: 'APPROVED', date: '2025-09-07' },
+                { id: 4, type: 'BET_CRASH_LOSS', amount: -20, status: 'APPROVED', date: '2025-09-06' }
+            ]
+        };
+
+        // --- TRANSLATIONS ---
+        const translations = {
+            en: {
+                appName: "Game Portal",
+                balance: "Balance",
+                back: "Back",
+                home: "Home",
+                play: "Play",
+                me: "Me",
+                signin: "Sign In",
+                phoneNumber: "Phone Number",
+                password: "Password",
+                forgotPassword: "Forgot Password?",
+                newUser: "New user?",
+                signup: "Sign Up",
+                contactUs: "Any problem? Contact Us",
+                myProfile: "My Profile",
+                myWallet: "My Wallet",
+                myStatistics: "My Statistics",
+                referAndEarn: "Refer and Earn",
+                share: "Share",
+                logout: "Logout",
+                totalBalance: "Total Balance",
+                deposit: "Deposit",
+                withdraw: "Withdraw",
+                transactionHistory: "Transaction History",
+                games: "Games",
+                ludo: "Ludo King",
+                crash: "Rocket Crash",
+                entryFee: "Entry Fee",
+                join: "Join",
+                placeBet: "Place Bet",
+                cashOut: "Cash Out",
+                crashedAt: "Crashed @",
+                waitingForNextRound: "Waiting for next round...",
+                availableAmount: "Available Amount",
+                mobileNumber: "Mobile Number",
+                amountToWithdraw: "Amount to Withdraw",
+                minWithdrawal: "Minimum withdrawal amount is 100",
+            },
+            bn: {
+                appName: "গেম পোর্টাল",
+                balance: "ব্যালেন্স",
+                back: "ফিরে যান",
+                home: "হোম",
+                play: "খেলুন",
+                me: "আমার প্রোফাইল",
+                signin: "সাইন ইন",
+                phoneNumber: "ফোন নম্বর",
+                password: "পাসওয়ার্ড",
+                forgotPassword: "পাসওয়ার্ড ভুলে গেছেন?",
+                newUser: "নতুন ব্যবহারকারী?",
+                signup: "সাইন আপ",
+                contactUs: "কোন সমস্যা? যোগাযোগ করুন",
+                myProfile: "আমার প্রোফাইল",
+                myWallet: "আমার ওয়ালেট",
+                myStatistics: "আমার পরিসংখ্যান",
+                referAndEarn: "রেফার ও আয়",
+                share: "শেয়ার করুন",
+                logout: "লগআউট",
+                totalBalance: "মোট ব্যালেন্স",
+                deposit: "ডিপোজিট",
+                withdraw: "উত্তোলন",
+                transactionHistory: "লেনদেনের ইতিহাস",
+                games: "গেমস",
+                ludo: "লুডু কিং",
+                crash: "রকেট ক্র্যাশ",
+                entryFee: "প্রবেশ ফি",
+                join: "যোগ দিন",
+                placeBet: "বাজি ধরুন",
+                cashOut: "ক্যাশ আউট",
+                crashedAt: "ক্র্যাশ @",
+                waitingForNextRound: "পরবর্তী রাউন্ডের জন্য অপেক্ষা করুন...",
+                availableAmount: "উত্তোলনযোগ্য পরিমাণ",
+                mobileNumber: "মোবাইল নম্বর",
+                amountToWithdraw: "উত্তোলনের পরিমাণ",
+                minWithdrawal: "সর্বনিম্ন উত্তোলনের পরিমাণ ১০০",
+            }
+        };
+
+        const _ = (key) => translations[state.language][key] || key;
+
+        // --- GEMINI API INTEGRATION ---
+        async function callGeminiAPI(prompt) {
+            // Mock responses for demo
+            const mockResponses = {
+                "ludo": "Control the center, block opponents early, and use safe zones wisely! 🎯",
+                "crash": "Bold choice! That bet shows confidence in your crash game skills! 🚀",
+                "bio": "Gaming legend in the making! Crash master & Ludo strategist extraordinaire! 🎮"
+            };
+            
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    if (prompt.includes("Ludo")) {
+                        resolve(mockResponses.ludo);
+                    } else if (prompt.includes("crash") || prompt.includes("bet")) {
+                        resolve(mockResponses.crash);
+                    } else {
+                        resolve(mockResponses.bio);
+                    }
+                }, 1500);
+            });
+        }
+
+        async function getLudoStrategy() {
+            state.gemini.ludoStrategyLoading = true;
+            state.gemini.ludoStrategy = '';
+            render();
+            
+            const response = await callGeminiAPI("Ludo strategy");
+            state.gemini.ludoStrategy = response;
+            state.gemini.ludoStrategyLoading = false;
+            render();
+        }
+
+        async function getCrashRiskAnalysis() {
+            state.gemini.crashAnalysisLoading = true;
+            state.gemini.crashAnalysis = 'Analyzing...';
+            render();
+
+            const response = await callGeminiAPI(`crash bet analysis ${state.crashGame.betAmount}`);
+            state.gemini.crashAnalysis = response;
+            state.gemini.crashAnalysisLoading = false;
+            render();
+        }
+
+        async function generateProfileBio() {
+            state.gemini.profileBioLoading = true;
+            render();
+
+            const response = await callGeminiAPI("Generate bio for Developer Mahabur");
+            state.gemini.profileBio = response;
+            state.gemini.profileBioLoading = false;
+            render();
+        }
+
+
+        // --- NAVIGATION ---
+        function navigateTo(page) {
+            if (state.currentPage === 'crash') {
+                if (state.crashGame.intervalId) clearInterval(state.crashGame.intervalId);
+                if (crashChart) {
+                    crashChart.destroy();
+                    crashChart = null;
+                }
+                state.crashGame.status = 'waiting';
+            }
+            state.currentPage = page;
+            render();
+        }
+
+        // --- MOCK ACTIONS ---
+        function handleLogin(e) { e.preventDefault(); state.isLoggedIn = true; navigateTo('dashboard'); }
+        function handleLogout() { state.isLoggedIn = false; navigateTo('signin'); }
+        
+        function handleDeposit(e) {
+            e.preventDefault();
+            const amount = parseFloat(e.target.amount.value);
+            const wallet = e.target.wallet.value;
+
+            if (amount > 0 && wallet) {
+                state.transactions.unshift({
+                    id: Date.now(),
+                    type: 'DEPOSIT',
+                    amount: amount,
+                    status: 'PENDING',
+                    date: new Date().toISOString().split('T')[0]
+                });
+                showModal('Deposit Request Submitted', 'Your deposit request for ৳' + amount + ' has been received. An admin will review it shortly.');
+                navigateTo('wallet');
+            } else {
+                showModal('Invalid Input', 'Please enter a valid amount and wallet number.');
+            }
+        }
+
+        function handleWithdraw(e) {
+            e.preventDefault();
+            const amount = parseFloat(e.target.amount.value);
+            const number = e.target.number.value;
+
+            if (!number || !amount) {
+                showModal('Invalid Input', 'Please fill out all fields.');
+                return;
+            }
+            if (amount < 100) {
+                showModal('Amount Too Low', 'Minimum withdrawal amount is ৳100.');
+                return;
+            }
+            if (amount > state.balance) {
+                showModal('Insufficient Funds', 'You do not have enough balance to withdraw that amount.');
+                return;
+            }
+
+            state.balance -= amount;
+            state.transactions.unshift({
+                id: Date.now(),
+                type: 'WITHDRAW',
+                amount: -amount,
+                status: 'PENDING',
+                date: new Date().toISOString().split('T')[0]
+            });
+            showModal('Withdrawal Request Submitted', 'Your withdrawal request for ৳' + amount + ' has been submitted for review.');
+            navigateTo('wallet');
+        }
+
+        function toggleLanguage() { state.language = state.language === 'en' ? 'bn' : 'en'; render(); }
+        
+        // --- CRASH GAME LOGIC ---
+        function startCrashGame() {
+            if (state.crashGame.intervalId || state.balance < state.crashGame.betAmount) return;
+            
+            state.crashGame.status = 'running';
+            state.crashGame.multiplier = 1.00;
+            state.crashGame.cashedOutAt = null;
+            state.gemini.crashAnalysis = ''; // Clear analysis on new game
+            state.crashGame.crashPoint = (Math.random() * 8 + 1.5).toFixed(2);
+            state.balance -= state.crashGame.betAmount;
+            state.lockedBalance += state.crashGame.betAmount;
+
+            state.crashGame.chartData = [{x: 0, y: 1}];
+            crashChart.data.datasets[0].data = state.crashGame.chartData;
+            crashChart.data.datasets[0].borderColor = '#818CF8';
+            crashChart.update();
+
+            render();
+
+            state.crashGame.intervalId = setInterval(() => {
+                if (state.crashGame.multiplier >= state.crashGame.crashPoint) {
+                    crashTheGame(false);
+                } else {
+                    const increment = 0.01 + (state.crashGame.multiplier / 500);
+                    state.crashGame.multiplier = (parseFloat(state.crashGame.multiplier) + increment).toFixed(2);
+                    
+                    state.crashGame.chartData.push({ x: state.crashGame.chartData.length, y: state.crashGame.multiplier });
+                    crashChart.update('none');
+                }
+                renderCrashMultiplierDisplay();
+            }, 50);
+        }
+
+        function crashTheGame(cashedOut) {
+            clearInterval(state.crashGame.intervalId);
+            state.crashGame.intervalId = null;
+            state.crashGame.status = 'crashed';
+            state.lockedBalance -= state.crashGame.betAmount;
+
+            if (cashedOut) {
+                const winnings = state.crashGame.betAmount * state.crashGame.cashedOutAt;
+                state.balance += winnings;
+                state.transactions.unshift({id: Date.now(), type: 'BET_CRASH_WIN', amount: winnings - state.crashGame.betAmount, status: 'APPROVED', date: new Date().toISOString().split('T')[0]});
+            } else {
+                state.transactions.unshift({id: Date.now(), type: 'BET_CRASH_LOSS', amount: -state.crashGame.betAmount, status: 'APPROVED', date: new Date().toISOString().split('T')[0]});
+            }
+            
+            crashChart.data.datasets[0].borderColor = '#F87171';
+            crashChart.update('none');
+            
+            render();
+
+            setTimeout(() => {
+                state.crashGame.status = 'waiting';
+                state.crashGame.chartData = [];
+                render();
+            }, 3000);
+        }
+
+        function cashOut() {
+            if (state.crashGame.status === 'running') {
+                state.crashGame.cashedOutAt = state.crashGame.multiplier;
+                crashTheGame(true);
+            }
+        }
+        
+        // --- RENDER FUNCTIONS ---
+        const renderHeader = (title, showBack = false) => `
+            <div class="flex items-center justify-between p-4 bg-slate-900/50 backdrop-blur-sm text-white sticky top-0 z-10 border-b border-slate-700">
+                <div class="flex items-center gap-4">
+                    ${showBack ? `<button onclick="navigateTo('games')" class="text-xl text-slate-400 hover:text-white"><i class="fas fa-arrow-left"></i></button>` : ''}
+                    <h1 class="text-xl font-bold">${_(title)}</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                     <button onclick="toggleLanguage()" class="font-semibold text-slate-400 hover:text-white">${state.language === 'en' ? 'BN' : 'EN'}</button>
+                    <div class="text-right glassmorphism px-3 py-1">
+                        <div class="font-bold text-accent-green">৳ ${state.balance.toFixed(2)}</div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        const renderBottomNav = (active) => `
+            <div class="fixed bottom-0 left-0 right-0 max-w-[420px] mx-auto bg-slate-900/70 backdrop-blur-sm flex justify-around p-2 border-t border-slate-700">
+                <button onclick="navigateTo('dashboard')" class="nav-item ${active === 'dashboard' ? 'active' : ''} flex flex-col items-center text-slate-400 w-full py-1 rounded-md hover:bg-slate-700 transition-colors">
+                    <i class="fas fa-home text-xl"></i><span class="text-xs mt-1">${_('home')}</span>
+                </button>
+                <button onclick="navigateTo('games')" class="nav-item ${active === 'games' ? 'active' : ''} flex flex-col items-center text-slate-400 w-full py-1 rounded-md hover:bg-slate-700 transition-colors">
+                    <i class="fas fa-gamepad text-xl"></i><span class="text-xs mt-1">${_('play')}</span>
+                </button>
+                 <button onclick="navigateTo('profile')" class="nav-item ${active === 'profile' ? 'active' : ''} flex flex-col items-center text-slate-400 w-full py-1 rounded-md hover:bg-slate-700 transition-colors">
+                    <i class="fas fa-user text-xl"></i><span class="text-xs mt-1">${_('me')}</span>
+                </button>
+            </div>
+        `;
+
+        const renderSigninPage = () => `
+            <div class="flex flex-col items-center justify-center min-h-screen p-6 fade-in">
+                <div class="text-center mb-10">
+                    <div class="text-6xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary mb-2"><i class="fas fa-rocket"></i></div>
+                    <h1 class="text-3xl font-bold">${_('signin')}</h1>
+                </div>
+                <form class="w-full" onsubmit="handleLogin(event)">
+                    <div class="mb-4">
+                        <label class="block text-slate-400 mb-2">${_('phoneNumber')}</label>
+                        <input type="tel" value="01700000000" class="w-full p-3 rounded-lg bg-slate-700 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-primary" required>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-slate-400 mb-2">${_('password')}</label>
+                        <input type="password" value="password123" class="w-full p-3 rounded-lg bg-slate-700 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-primary" required>
+                    </div>
+                    <button type="submit" class="w-full p-4 rounded-full btn-primary font-bold text-lg">${_('signin')}</button>
+                </form>
+                <div class="text-center mt-6 text-sm">
+                    <a href="#" class="text-primary">${_('forgotPassword')}</a>
+                    <p class="mt-4 text-slate-400">${_('newUser')} <a href="#" onclick="event.preventDefault(); navigateTo('signup')" class="text-primary font-semibold">${_('signup')}</a></p>
+                </div>
+            </div>
+        `;
+
+        const renderSignupPage = () => `
+            <div class="flex flex-col items-center justify-center min-h-screen p-6 fade-in">
+                 <div class="text-center mb-10">
+                     <div class="text-6xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary mb-2"><i class="fas fa-user-plus"></i></div>
+                    <h1 class="text-3xl font-bold mt-2">${_('signup')}</h1>
+                </div>
+                <form class="w-full" onsubmit="handleLogin(event)">
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <input type="text" placeholder="First Name" class="p-3 rounded-lg bg-slate-700 border border-slate-600">
+                        <input type="text" placeholder="Last Name" class="p-3 rounded-lg bg-slate-700 border border-slate-600">
+                    </div>
+                    <input type="tel" placeholder="${_('phoneNumber')}" class="w-full p-3 mb-4 rounded-lg bg-slate-700 border border-slate-600" required>
+                    <input type="password" placeholder="${_('password')}" class="w-full p-3 mb-4 rounded-lg bg-slate-700 border border-slate-600" required>
+                    <button type="submit" class="w-full p-4 rounded-full btn-primary font-bold text-lg">${_('signup')}</button>
+                </form>
+                 <div class="text-center mt-6 text-sm">
+                    <p class="mt-4 text-slate-400">Already a user? <a href="#" onclick="event.preventDefault(); navigateTo('signin')" class="text-primary font-semibold">${_('signin')}</a></p>
+                </div>
+            </div>
+        `;
+        
+        const renderDashboardPage = () => `
+            <div class="pb-20 fade-in">
+                ${renderHeader(_('appName'))}
+                <div class="p-4">
+                     <div class="text-center p-6 rounded-xl glassmorphism mb-6">
+                        <img src="https://placehold.co/96x96/1E293B/E2E8F0?text=AV" class="mx-auto rounded-full mb-4 border-4 border-slate-700 shadow-lg">
+                        <h2 class="text-xl font-bold">Developer Mahabur</h2>
+                        <div class="mt-4 glassmorphism p-3 inline-block">
+                             <p class="text-slate-300 text-sm">${_('availableAmount')}</p>
+                             <p class="text-2xl font-bold text-accent-green">৳ ${state.balance.toFixed(2)}</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="navigateTo('deposit')" class="flex items-center justify-center space-x-3 p-4 bg-green-500 text-white rounded-lg font-semibold btn-primary">
+                            <i class="fas fa-plus-circle"></i>
+                            <span>${_('deposit')}</span>
+                        </button>
+                        <button onclick="navigateTo('withdraw')" class="flex items-center justify-center space-x-3 p-4 bg-red-500 text-white rounded-lg font-semibold btn-primary">
+                            <i class="fas fa-minus-circle"></i>
+                            <span>${_('withdraw')}</span>
+                        </button>
+                    </div>
+                </div>
+                ${renderBottomNav('dashboard')}
+            </div>
+        `;
+
+        const renderProfilePage = () => `
+            <div class="pb-20 fade-in">
+                ${renderHeader(_('me'))}
+                <div class="p-4">
+                    <div class="text-center p-6 glassmorphism mb-4">
+                        <img src="https://placehold.co/96x96/1E293B/E2E8F0?text=AV" class="mx-auto rounded-full mb-4 border-4 border-slate-700 shadow-lg">
+                        <h2 class="text-2xl font-bold">Developer Mahabur</h2>
+                        <div class="mt-2 text-slate-300 italic px-4 min-h-[40px] flex items-center justify-center">"${state.gemini.profileBio}"</div>
+                        <button onclick="generateProfileBio()" class="text-xs btn-secondary px-3 py-1 mt-2 rounded-full flex items-center gap-1 mx-auto" ${state.gemini.profileBioLoading ? 'disabled' : ''}>
+                             ${state.gemini.profileBioLoading ? '<i class="fas fa-spinner fa-spin"></i>' : '✨ Generate New Bio'}
+                        </button>
+                    </div>
+                    
+                    <div class="glassmorphism p-2">
+                        <button onclick="navigateTo('profile')" class="w-full text-left p-3 flex items-center space-x-4 hover:bg-slate-700/50 rounded-lg">
+                             <i class="fas fa-user-circle w-6 text-center text-primary"></i> <span>${_('myProfile')}</span>
+                        </button>
+                        <button onclick="navigateTo('wallet')" class="w-full text-left p-3 flex items-center space-x-4 hover:bg-slate-700/50 rounded-lg">
+                             <i class="fas fa-wallet w-6 text-center text-primary"></i> <span>${_('myWallet')}</span>
+                        </button>
+                        <button class="w-full text-left p-3 flex items-center space-x-4 hover:bg-slate-700/50 rounded-lg">
+                             <i class="fas fa-chart-bar w-6 text-center text-primary"></i> <span>${_('myStatistics')}</span>
+                        </button>
+                        <button onclick="handleLogout()" class="w-full text-left p-3 flex items-center space-x-4 text-accent-red hover:bg-red-500/20 rounded-lg">
+                             <i class="fas fa-sign-out-alt w-6 text-center"></i> <span>${_('logout')}</span>
+                        </button>
+                    </div>
+                </div>
+                ${renderBottomNav('profile')}
+            </div>
+        `;
+
+        const renderGamesPage = () => `
+            <div class="pb-20 fade-in">
+                ${renderHeader(_('games'))}
+                <div class="p-4 space-y-6">
+                    <div class="bg-slate-800 rounded-lg overflow-hidden game-card" onclick="navigateTo('crash')">
+                        <div class="h-40 bg-cover bg-center" style="background-image: url('https://placehold.co/400x200/0F172A/818CF8?text=Rocket+Crash')">
+                            <div class="h-full w-full bg-black/40 p-4 flex flex-col justify-end">
+                                <h3 class="text-2xl font-bold text-white">${_('crash')}</h3>
+                                <p class="text-sm text-slate-300">Cash out before the rocket crashes!</p>
+                            </div>
+                        </div>
+                         <div class="p-4 flex justify-between items-center">
+                            <div>
+                                <p class="text-xs text-slate-400">${_('entryFee')}</p>
+                                <p class="font-semibold text-white">৳10, ৳50, ৳100, ৳500</p>
+                            </div>
+                            <button class="btn-primary px-6 py-2 rounded-full font-bold">${_('join')}</button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-800 rounded-lg overflow-hidden game-card" onclick="navigateTo('ludo')">
+                       <div class="h-40 bg-cover bg-center" style="background-image: url('https://placehold.co/400x200/0F172A/F472B6?text=Ludo+King')">
+                             <div class="h-full w-full bg-black/40 p-4 flex flex-col justify-end">
+                                <h3 class="text-2xl font-bold text-white">${_('ludo')}</h3>
+                                <p class="text-sm text-slate-300">The classic board game. For 2-4 players.</p>
+                            </div>
+                        </div>
+                        <div class="p-4 flex justify-between items-center">
+                            <div>
+                                <p class="text-xs text-slate-400">${_('entryFee')}</p>
+                                <p class="font-semibold text-white">৳10, ৳50, ৳100</p>
+                            </div>
+                            <button class="btn-primary px-6 py-2 rounded-full font-bold">${_('join')}</button>
+                        </div>
+                    </div>
+                </div>
+                ${renderBottomNav('games')}
+            </div>
+        `;
+        
+        const renderCrashMultiplierDisplay = () => {
+            const display = document.getElementById('crash-display');
+            if (!display) return;
+            let colorClass = 'text-white';
+            let text = `${state.crashGame.multiplier}x`;
+
+            if(state.crashGame.status === 'crashed') {
+                colorClass = 'text-accent-red';
+                text = `${_('crashedAt')} ${state.crashGame.crashPoint}x`;
+            } else if(state.crashGame.cashedOutAt) {
+                colorClass = 'text-accent-green';
+                text = `Cashed Out @ ${state.crashGame.cashedOutAt}x`;
+            } else if (state.crashGame.status === 'waiting') {
+                text = _('waitingForNextRound');
+            }
+            display.className = `text-5xl font-bold text-center transition-colors duration-300 ${colorClass}`;
+            display.innerHTML = text;
+        };
+
+        const renderCrashPage = () => `
+            <div class="flex flex-col h-screen fade-in">
+                ${renderHeader(_('crash'), true)}
+                <div class="flex-grow flex flex-col justify-between p-4">
+                    <div class="relative w-full h-64 glassmorphism flex items-center justify-center overflow-hidden">
+                        <canvas id="crash-chart-canvas"></canvas>
+                        <div id="crash-display" class="absolute inset-0 flex items-center justify-center text-5xl font-bold"></div>
+                    </div>
+                    
+                    <div class="mt-4 glassmorphism p-4">
+                        <div class="grid grid-cols-4 gap-2 mb-4">
+                            ${[10, 50, 100, 500].map(amount => `
+                                <button onclick="state.crashGame.betAmount = ${amount}; render();" class="${state.crashGame.betAmount === amount ? 'bg-primary' : 'bg-slate-700'} text-white font-bold py-2 px-2 rounded-lg transition-colors">৳${amount}</button>
+                            `).join('')}
+                        </div>
+                        <div class="flex items-center space-x-2 mb-2">
+                             <label class="text-slate-400">Bet:</label>
+                             <input type="number" id="bet-amount" value="${state.crashGame.betAmount}" onchange="state.crashGame.betAmount = parseFloat(this.value)" class="w-full p-2 rounded-lg bg-slate-900 border border-slate-600 text-center">
+                              <button onclick="getCrashRiskAnalysis()" class="p-2 rounded-lg bg-slate-700 hover:bg-primary transition-colors text-lg h-full px-3" ${state.gemini.crashAnalysisLoading ? 'disabled' : ''}>
+                                ${state.gemini.crashAnalysisLoading ? '<i class="fas fa-spinner fa-spin"></i>' : '✨'}
+                             </button>
+                        </div>
+                         <div id="crash-analysis-box" class="text-center text-xs text-primary italic mb-4 min-h-[16px]">
+                            ${state.gemini.crashAnalysis}
+                        </div>
+                        <button id="crash-action-button" class="w-full p-4 rounded-lg font-bold text-lg"></button>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        const renderLudoPage = () => `
+            <div class="fade-in">
+                 ${renderHeader(_('ludo'), true)}
+                 <div class="p-4 text-center">
+                    <div class="glassmorphism p-6">
+                        <h2 class="text-2xl font-bold text-secondary">Ludo King Arena</h2>
+                        <p class="text-slate-400 mt-2 mb-6">Challenge players and win big!</p>
+                        <div class="aspect-square max-w-[300px] mx-auto bg-slate-900 rounded-lg p-3 shadow-lg flex items-center justify-center">
+                            <div class="text-center text-slate-500">
+                                <i class="fas fa-dice-six text-6xl mb-4"></i>
+                                <p>Ludo Board Game</p>
+                            </div>
+                        </div>
+                        <button onclick="getLudoStrategy()" class="w-full btn-secondary p-3 rounded-full font-bold text-sm mt-4 flex items-center justify-center gap-2" ${state.gemini.ludoStrategyLoading ? 'disabled' : ''}>
+                            ${state.gemini.ludoStrategyLoading ? '<i class="fas fa-spinner fa-spin"></i> Generating...' : '✨ Get a Pro Strategy'}
+                        </button>
+                        <div id="ludo-strategy-box" class="mt-4 p-4 bg-slate-900 rounded-lg min-h-[60px] text-center flex items-center justify-center">
+                            <p class="text-slate-300 italic">${state.gemini.ludoStrategy || 'Click the button to get a winning tip!'}</p>
+                        </div>
+                        <button class="w-full btn-primary p-4 rounded-full font-bold text-lg mt-8">Find a Match</button>
+                    </div>
+                 </div>
+            </div>
+        `;
+        
+        const renderWalletPage = () => `
+             <div class="pb-20 fade-in">
+                ${renderHeader(_('myWallet'), true)}
+                 <div class="p-4">
+                    <div class="glassmorphism rounded-lg p-6 text-center mb-6">
+                        <p class="text-slate-400">${_('totalBalance')}</p>
+                        <p class="text-4xl font-bold text-accent-green my-2">৳ ${state.balance.toFixed(2)}</p>
+                    </div>
+                     <div class="grid grid-cols-2 gap-4 mb-6">
+                        <button onclick="navigateTo('deposit')" class="btn-primary p-4 rounded-lg font-semibold">${_('deposit')}</button>
+                        <button onclick="navigateTo('withdraw')" class="btn-secondary p-4 rounded-lg font-semibold">${_('withdraw')}</button>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold mb-4">${_('transactionHistory')}</h3>
+                        <div class="space-y-3">
+                        ${state.transactions.map(tx => `
+                            <div class="flex justify-between items-center bg-slate-800 p-3 rounded-lg">
+                                <div>
+                                    <p class="font-semibold capitalize">${tx.type.toLowerCase().replace(/_/g, ' ')}</p>
+                                    <p class="text-xs text-slate-400">${tx.date}</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="font-bold ${tx.amount > 0 ? 'text-green-500' : 'text-red-500'}">
+                                    ${tx.amount > 0 ? '+' : ''}৳ ${tx.amount.toFixed(2)}
+                                    </p>
+                                    <p class="text-xs ${
+                                        tx.status === 'APPROVED' ? 'text-green-400' : 
+                                        tx.status === 'PENDING' ? 'text-yellow-400' : 'text-red-400'
+                                    }">${tx.status}</p>
+                                </div>
+                            </div>
+                        `).join('')}
+                        </div>
+                    </div>
+                 </div>
+                ${renderBottomNav('profile')}
+            </div>
+        `;
+        const renderWithdrawPage = () => `
+            <div class="fade-in">
+                ${renderHeader(_('withdraw'), true)}
+                <div class="p-4">
+                    <div class="glassmorphism rounded-lg p-4 text-center mb-6">
+                        <p class="text-sm text-slate-400">${_('availableAmount')}</p>
+                        <p class="text-2xl font-bold text-accent-green">৳ ${state.balance.toFixed(2)}</p>
+                    </div>
+                    <div class="mb-4 flex justify-around p-2 glassmorphism">
+                        <button class="p-2 border-2 border-primary rounded-lg opacity-100">
+                            <i class="fas fa-mobile-alt text-primary"></i>
+                        </button>
+                        <button class="p-2 border-2 border-transparent rounded-lg opacity-50">
+                            <i class="fas fa-credit-card text-slate-400"></i>
+                        </button>
+                        <button class="p-2 border-2 border-transparent rounded-lg opacity-50">
+                           <i class="fas fa-university text-slate-400"></i>
+                        </button>
+                    </div>
+                    <form id="withdraw-form" class="space-y-4">
+                        <div>
+                            <label class="block text-slate-400 mb-2">${_('mobileNumber')}</label>
+                            <input name="number" type="tel" class="w-full p-3 rounded-lg bg-slate-700 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-primary" required>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-2">${_('amountToWithdraw')}</label>
+                            <input name="amount" type="number" step="10" min="100" class="w-full p-3 rounded-lg bg-slate-700 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-primary" required>
+                        </div>
+                        <p class="text-center text-sm text-yellow-400 pt-2">${_('minWithdrawal')}</p>
+                        <button type="submit" class="w-full btn-primary p-4 rounded-full font-bold text-lg">Submit Withdrawal</button>
+                    </form>
+                </div>
+            </div>
+        `;
+        const renderDepositPage = () => `
+            <div class="fade-in">
+                ${renderHeader(_('deposit'), true)}
+                <div class="p-4">
+                    <div class="glassmorphism rounded-lg p-4 text-center mb-6">
+                        <p class="text-sm text-slate-400">Send money to this bKash number:</p>
+                        <p class="text-xl font-bold text-accent-green my-2">01700000000</p>
+                        <p class="text-xs text-slate-400">Then submit the details below.</p>
+                    </div>
+                    <form id="deposit-form" class="space-y-4">
+                        <div>
+                            <label class="block text-slate-400 mb-2">Amount Deposited</label>
+                            <input name="amount" type="number" step="10" min="100" class="w-full p-3 rounded-lg bg-slate-700 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-primary" required>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-2">Your Wallet Number</label>
+                            <input name="wallet" type="tel" class="w-full p-3 rounded-lg bg-slate-700 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-primary" required>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-2">Upload Receipt (Screenshot)</label>
+                            <input type="file" class="w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/20 file:text-primary hover:file:bg-primary/30 cursor-pointer">
+                        </div>
+                        <button type="submit" class="w-full btn-primary p-4 rounded-full font-bold text-lg">Submit Deposit</button>
+                    </form>
+                </div>
+            </div>
+        `;
+
+        // --- CHART.JS SETUP ---
+        function initCrashChart() {
+            const canvas = document.getElementById('crash-chart-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            crashChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Multiplier',
+                        data: [],
+                        borderColor: '#818CF8',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        tension: 0.3,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: { display: false, beginAtZero: false, min: 1 }
+                    },
+                    plugins: { legend: { display: false } },
+                    animation: { duration: 0 }
+                }
+            });
+        }
+
+        function showModal(title, body) {
+            const modal = document.getElementById('modal');
+            const backdrop = document.getElementById('modal-backdrop');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-body').innerText = body;
+            modal.classList.remove('hidden');
+            backdrop.classList.remove('hidden');
+            document.getElementById('modal-close').onclick = hideModal;
+        }
+
+        function hideModal() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('modal-backdrop').classList.add('hidden');
+        }
+
+
+        // --- MAIN RENDER FUNCTION ---
+        function render() {
+            if (!state.isLoggedIn) {
+                appRoot.innerHTML = state.currentPage === 'signup' ? renderSignupPage() : renderSigninPage();
+                return;
+            }
+            const pageRenderers = {
+                dashboard: renderDashboardPage,
+                profile: renderProfilePage,
+                games: renderGamesPage,
+                crash: renderCrashPage,
+                ludo: renderLudoPage,
+                wallet: renderWalletPage,
+                deposit: renderDepositPage,
+                withdraw: renderWithdrawPage,
+            };
+            appRoot.innerHTML = (pageRenderers[state.currentPage] || pageRenderers.dashboard)();
+            
+            if (state.currentPage === 'deposit') {
+                document.getElementById('deposit-form').addEventListener('submit', handleDeposit);
+            }
+            if (state.currentPage === 'withdraw') {
+                document.getElementById('withdraw-form').addEventListener('submit', handleWithdraw);
+            }
+
+            if (state.currentPage === 'crash') {
+                if (!crashChart) initCrashChart();
+                renderCrashMultiplierDisplay();
+                const button = document.getElementById('crash-action-button');
+                if (button) {
+                    if (state.crashGame.status === 'waiting') {
+                        button.innerText = _('placeBet');
+                        button.disabled = false;
+                        button.className = 'w-full p-4 rounded-lg font-bold text-lg btn-primary';
+                        button.onclick = () => startCrashGame();
+                    } else if (state.crashGame.status === 'running') {
+                        button.innerText = `${_('cashOut')} @ ${state.crashGame.multiplier}x`;
+                        button.disabled = false;
+                        button.className = 'w-full p-4 rounded-lg font-bold text-lg bg-green-500 hover:bg-green-600 text-white';
+                        button.onclick = () => cashOut();
+                    } else {
+                        button.innerText = `${_('crashedAt')} ${state.crashGame.crashPoint}x`;
+                        button.disabled = true;
+                        button.className = 'w-full p-4 rounded-lg font-bold text-lg bg-red-700 text-white cursor-not-allowed';
+                    }
+                }
+            }
+        }
+        
+        // Initial Render
+        render();
+
+    </script>
+</body>
+</html>

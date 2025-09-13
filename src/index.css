@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Betting Admin Panel Design System - Matches the original betting site */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+@layer base {
+  :root {
+    /* Core betting site colors - Dark theme with glassmorphism */
+    --bg-dark: 222 84% 4.9%; /* Slate 900 equivalent */
+    --bg-medium: 215 28% 17%; /* Slate 800 equivalent */
+    --bg-light: 215 25% 27%; /* Slate 700 equivalent */
+    
+    --betting-primary: 239 68% 68%; /* Indigo 400 - #818CF8 */
+    --betting-secondary: 326 78% 68%; /* Pink 400 - #F472B6 */
+    --betting-green: 158 64% 52%; /* Emerald 400 - #34D399 */
+    --betting-red: 0 84% 60%; /* Red 400 - #F87171 */
+    
+    --text-light: 210 40% 91%; /* Slate 200 - #E2E8F0 */
+    --text-muted: 215 20% 65%; /* Slate 400 - #94A3B8 */
+    
+    /* Gradients for buttons and effects */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--betting-primary)), hsl(var(--betting-secondary)));
+    --gradient-subtle: linear-gradient(180deg, hsl(var(--bg-dark)), hsl(var(--bg-medium)));
+    --gradient-success: linear-gradient(135deg, hsl(var(--betting-green)), hsl(158 64% 42%));
+    --gradient-danger: linear-gradient(135deg, hsl(var(--betting-red)), hsl(0 84% 50%));
+    
+    /* Glassmorphism effects */
+    --glass-bg: hsla(var(--bg-dark), 0.6);
+    --glass-border: hsla(var(--bg-light), 0.5);
+    --glass-shadow: 0 8px 32px hsla(var(--bg-dark), 0.37);
+    
+    /* Animations */
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-bounce: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    
+    /* Standard shadcn overrides for dark theme */
+    --background: var(--bg-dark);
+    --foreground: var(--text-light);
+    --card: var(--bg-medium);
+    --card-foreground: var(--text-light);
+    --popover: var(--bg-medium);
+    --popover-foreground: var(--text-light);
+    --primary: var(--betting-primary);
+    --primary-foreground: 0 0% 100%;
+    --secondary: var(--bg-light);
+    --secondary-foreground: var(--text-light);
+    --muted: var(--bg-light);
+    --muted-foreground: var(--text-muted);
+    --accent: var(--bg-light);
+    --accent-foreground: var(--text-light);
+    --destructive: var(--betting-red);
+    --destructive-foreground: 0 0% 100%;
+    --border: var(--bg-light);
+    --input: var(--bg-light);
+    --ring: var(--betting-primary);
+    --radius: 0.75rem;
+    
+    /* Sidebar styling */
+    --sidebar-background: var(--bg-medium);
+    --sidebar-foreground: var(--text-light);
+    --sidebar-primary: var(--betting-primary);
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: var(--bg-light);
+    --sidebar-accent-foreground: var(--text-light);
+    --sidebar-border: var(--bg-light);
+    --sidebar-ring: var(--betting-primary);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', sans-serif;
+    background-image: radial-gradient(circle at top left, hsla(var(--betting-primary), 0.1), transparent 40%),
+                      radial-gradient(circle at bottom right, hsla(var(--betting-secondary), 0.1), transparent 40%);
+  }
+
+  /* Glassmorphism utility classes */
+  .glass-panel {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  
+  .glass-card {
+    background: hsla(var(--bg-medium), 0.8);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid hsla(var(--bg-light), 0.3);
+  }
+}
+
+@layer components {
+  /* Custom button variants */
+  .btn-gradient {
+    background: var(--gradient-primary);
+    color: white;
+    transition: var(--transition-smooth);
+    box-shadow: 0 4px 15px hsla(var(--betting-primary), 0.3);
+  }
+  
+  .btn-gradient:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px hsla(var(--betting-primary), 0.4);
+  }
+  
+  .btn-success {
+    background: var(--gradient-success);
+    color: white;
+    transition: var(--transition-smooth);
+  }
+  
+  .btn-danger {
+    background: var(--gradient-danger);
+    color: white;
+    transition: var(--transition-smooth);
+  }
+  
+  /* Animation classes */
+  .fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+  
+  .hover-lift {
+    transition: var(--transition-smooth);
+  }
+  
+  .hover-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px hsla(var(--bg-dark), 0.4);
+  }
+}
+
+@keyframes fadeIn {
+  from { 
+    opacity: 0; 
+    transform: translateY(10px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
